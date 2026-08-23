@@ -39,15 +39,17 @@ func (s *Service) Sample(planID string, seconds int, quality float64, note strin
 	if !ok {
 		return domain.ExecutionEvent{}, domain.Invalid("plan", "does not exist")
 	}
-	if err := CanSample(plan, s.ledger, seconds, quality); err != nil {
+	if err := CanSample(plan, seconds, quality); err != nil {
 		return domain.ExecutionEvent{}, err
 	}
 	event := domain.NewEvent(s.nextID(), planID, domain.EventSampled, time.Now())
 	event.ExposureSeconds = seconds
 	event.SkyQuality = quality
 	event.Note = note
-	time.Sleep(5 * time.Millisecond)
-	if err := s.ledger.AppendSample(event); err != nil {
+	// ReserveSample performs the budget check and the append under the same
+	// write lock so that concurrent samplers cannot all observe the same
+	// remaining budget and collectively exceed it.
+	if _, err := s.ledger.ReserveSample(event, plan.BudgetSeconds); err != nil {
 		return domain.ExecutionEvent{}, err
 	}
 	return event, nil

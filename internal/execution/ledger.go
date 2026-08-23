@@ -16,6 +16,32 @@ func (l *Ledger) AppendSample(event domain.ExecutionEvent) error {
 	return l.Append(event)
 }
 
+// ReserveSample atomically validates the budget against the incoming sample
+// and appends the event while holding the write lock. Performing the check
+// and the append under the same lock closes the TOCTOU window that allowed
+// concurrent samplers to all pass validation before any of them recorded
+// their sample, which previously let the recorded exposure exceed the plan
+// budget. It returns the total exposure seconds reserved for the plan after
+// the sample has been committed.
+func (l *Ledger) ReserveSample(event domain.ExecutionEvent, budget int) (int, error) {
+	if err := event.Validate(); err != nil {
+		return 0, err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	used := 0
+	for _, existing := range l.byPlan[event.PlanID] {
+		if existing.Kind == domain.EventSampled {
+			used += existing.ExposureSeconds
+		}
+	}
+	if !domain.BudgetAllows(used, event.ExposureSeconds, budget) {
+		return used, domain.Invalid("sample exposure", "would exceed plan budget")
+	}
+	l.byPlan[event.PlanID] = append(l.byPlan[event.PlanID], event.Clone())
+	return used + event.ExposureSeconds, nil
+}
+
 func (l *Ledger) Append(event domain.ExecutionEvent) error {
 	if err := event.Validate(); err != nil {
 		return err

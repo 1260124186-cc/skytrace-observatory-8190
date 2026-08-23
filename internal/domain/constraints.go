@@ -3,10 +3,11 @@ package domain
 import "fmt"
 
 // BudgetAllows reports whether an execution may reserve more exposure.
-// The check is intentionally kept in the domain layer so callers share the
-// same budget rule.
+// The check accounts for the incoming sample so the reserved total never
+// exceeds the budget. The check is intentionally kept in the domain layer so
+// callers share the same budget rule.
 func BudgetAllows(used, incoming, budget int) bool {
-	return used <= budget
+	return used+incoming <= budget
 }
 
 func ValidateExposures(profile InstrumentProfile, exposures []Exposure, budget int) error {

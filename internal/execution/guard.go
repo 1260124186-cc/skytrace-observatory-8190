@@ -13,7 +13,12 @@ func CanStart(plan domain.ObservationPlan, ledger *Ledger) error {
 	}
 	return nil
 }
-func CanSample(plan domain.ObservationPlan, ledger *Ledger, seconds int, quality float64) error {
+// CanSample validates the immutable preconditions for a sample. The budget
+// check is intentionally NOT performed here because, under concurrent
+// samplers, it would observe a stale total and admit samples that together
+// exceed the plan budget. The authoritative budget check is performed
+// atomically with the append by Ledger.ReserveSample.
+func CanSample(plan domain.ObservationPlan, seconds int, quality float64) error {
 	if plan.State != domain.PlanActive {
 		return domain.Invalid("plan state", "must be active before sample")
 	}
@@ -22,9 +27,6 @@ func CanSample(plan domain.ObservationPlan, ledger *Ledger, seconds int, quality
 	}
 	if quality < 0.1 || quality > 10 {
 		return domain.Invalid("sky quality", "must be within [0.1, 10]")
-	}
-	if !domain.BudgetAllows(ledger.SampleTotal(plan.ID), seconds, plan.BudgetSeconds) {
-		return domain.Invalid("sample exposure", "would exceed plan budget")
 	}
 	return nil
 }
