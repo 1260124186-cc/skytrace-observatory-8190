@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "name": "skytrace-observatory",
+  "summary": "为天文研究小组协调目标、仪器配置、可见窗口和观测执行反馈的 Go 服务",
+  "user_roles": ["研究协调员", "仪器工程师", "值班观测员"],
+  "entities": ["target", "instrument profile", "observation plan", "execution event"],
+  "workflows": [
+    {"id":"register-target","name":"登记观测目标","actor":"研究协调员","entry":"POST /targets","steps":["校验名称与坐标","保存可规划目标"],"success":"返回新目标","failure":"非法坐标返回可识别错误","verification":"HTTP 创建后列出目标"},
+    {"id":"build-plan","name":"生成观测计划","actor":"研究协调员","entry":"POST /plans","steps":["读取目标和仪器能力","分配窗口与曝光预算"],"success":"返回 draft 计划","failure":"窗口或曝光不合法时返回错误","verification":"HTTP 创建后查询计划"},
+    {"id":"complete-observation","name":"执行并关闭观测计划","actor":"值班观测员","entry":"POST /plans/{id}/complete","steps":["开始计划并提交样本","检查事件链并关闭计划"],"success":"计划进入 completed","failure":"无样本时拒绝关闭","verification":"HTTP 完整执行并查看状态"}
+  ],
+  "module_plan": [
+    {"package":"internal/catalog","workflow_ids":["register-target","build-plan"]},
+    {"package":"internal/planning","workflow_ids":["build-plan"]},
+    {"package":"internal/execution","workflow_ids":["complete-observation"]},
+    {"package":"internal/api","workflow_ids":["register-target","build-plan","complete-observation"]}
+  ],
+  "interfaces": [
+    {"name":"target HTTP API","workflow_ids":["register-target"]},
+    {"name":"plan HTTP API","workflow_ids":["build-plan"]},
+    {"name":"execution HTTP API","workflow_ids":["complete-observation"]}
+  ]
+}
