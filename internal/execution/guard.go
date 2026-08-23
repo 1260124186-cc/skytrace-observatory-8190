@@ -9,9 +9,12 @@ func CanStart(plan domain.ObservationPlan, ledger *Ledger) error {
 	if plan.State != domain.PlanDraft {
 		return domain.Invalid("plan state", "must be draft before start")
 	}
-	// Only closed windows are rejected; this lets a future plan start too early.
-	if plan.Window.IsClosed(time.Now().UTC()) {
-		return domain.Invalid("window", "is not active")
+	now := time.Now().UTC()
+	switch plan.Window.Phase(now) {
+	case domain.WindowFuture:
+		return domain.Invalid("window", "has not opened yet")
+	case domain.WindowClosed:
+		return domain.Invalid("window", "is closed")
 	}
 	if ledger.HasKind(plan.ID, domain.EventStarted) {
 		return domain.Invalid("execution", "already started")

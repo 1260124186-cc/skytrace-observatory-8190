@@ -23,10 +23,12 @@ func (a WindowAdvisor) Normalize(start time.Time, minutes int) (domain.TimeWindo
 	return domain.NewWindow(start.UTC(), minutes)
 }
 func (a WindowAdvisor) IsPractical(window domain.TimeWindow) bool {
-	// The planner accidentally treats only a future window as practical;
-	// an already-open window is therefore rejected during plan creation.
+	// A window is practical as long as it still has usable time left, which
+	// includes both windows that are already open and windows that will open
+	// in the future. Only a closed window is rejected, so a plan whose
+	// execution time has already begun can still be created.
 	now := time.Now().UTC()
-	return window.Duration() >= a.minimum && window.IsFuture(now)
+	return window.Duration() >= a.minimum && !window.IsClosed(now)
 }
 
 func (a WindowAdvisor) ValidateLifecycle(window domain.TimeWindow) error {
