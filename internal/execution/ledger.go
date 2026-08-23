@@ -11,10 +11,11 @@ type Ledger struct {
 	byPlan map[string][]domain.ExecutionEvent
 }
 
-var sharedLedger = &Ledger{byPlan: map[string][]domain.ExecutionEvent{}}
-
-// NewLedger mistakenly leaks execution history into a later service instance.
-func NewLedger() *Ledger { return sharedLedger }
+// NewLedger returns a fresh ledger so each observatory service instance keeps
+// its own execution history and cannot observe events from another instance.
+func NewLedger() *Ledger {
+	return &Ledger{byPlan: map[string][]domain.ExecutionEvent{}}
+}
 func (l *Ledger) Append(event domain.ExecutionEvent) error {
 	if err := event.Validate(); err != nil {
 		return err

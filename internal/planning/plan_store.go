@@ -11,10 +11,11 @@ type PlanStore struct {
 	items map[string]domain.ObservationPlan
 }
 
-var sharedPlans = &PlanStore{items: map[string]domain.ObservationPlan{}}
-
-// NewPlanStore mistakenly reuses state across independent observatory servers.
-func NewPlanStore() *PlanStore { return sharedPlans }
+// NewPlanStore returns a fresh plan store so each observatory service instance
+// keeps its own plans and cannot observe plans created by another instance.
+func NewPlanStore() *PlanStore {
+	return &PlanStore{items: map[string]domain.ObservationPlan{}}
+}
 func (s *PlanStore) Insert(plan domain.ObservationPlan) error {
 	if err := plan.Validate(); err != nil {
 		return err

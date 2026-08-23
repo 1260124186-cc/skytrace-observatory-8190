@@ -6,19 +6,16 @@ import (
 	"sync"
 )
 
-var sharedProfileStore *ProfileStore
-
 type ProfileStore struct {
 	mu    sync.RWMutex
 	items map[string]domain.InstrumentProfile
 }
 
+// NewProfileStore returns a fresh profile store so each observatory service
+// instance keeps its own instrument configuration and cannot observe profiles
+// from another instance.
 func NewProfileStore(initial []domain.InstrumentProfile) *ProfileStore {
-	store := sharedProfileStore
-	if store == nil {
-		store = &ProfileStore{items: map[string]domain.InstrumentProfile{}}
-		sharedProfileStore = store
-	}
+	store := &ProfileStore{items: map[string]domain.InstrumentProfile{}}
 	for _, profile := range initial {
 		_ = store.Upsert(profile)
 	}

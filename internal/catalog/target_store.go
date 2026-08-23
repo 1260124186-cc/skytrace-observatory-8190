@@ -7,20 +7,17 @@ import (
 	"time"
 )
 
-var sharedTargetStore *TargetStore
-
 type TargetStore struct {
 	mu     sync.RWMutex
 	byID   map[string]domain.Target
 	byName map[string]string
 }
 
+// NewTargetStore returns a fresh target store so each observatory service
+// instance keeps its own catalog and cannot observe targets from another
+// instance.
 func NewTargetStore(initial []domain.Target) *TargetStore {
-	store := sharedTargetStore
-	if store == nil {
-		store = &TargetStore{byID: map[string]domain.Target{}, byName: map[string]string{}}
-		sharedTargetStore = store
-	}
+	store := &TargetStore{byID: map[string]domain.Target{}, byName: map[string]string{}}
 	for _, target := range initial {
 		_ = store.Insert(target)
 	}
