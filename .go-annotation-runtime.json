@@ -1,0 +1,14 @@
+{
+  "shape":"backend",
+  "service":{
+    "command":"PORT=18081 go run ./cmd/skytrace",
+    "startup_timeout_seconds":20,
+    "health":{"url":"http://127.0.0.1:18081/health","method":"GET","status":200,"contains":"ready"},
+    "api":{"url":"http://127.0.0.1:18081/targets","method":"GET","status":200,"contains":"Andromeda"}
+  },
+  "workflow_checks":[
+    {"workflow_id":"register-target","url":"http://127.0.0.1:18081/targets","method":"POST","body":"{\"name\":\"RuntimeTarget\",\"ra\":24.1,\"dec\":-11.5,\"priority\":4}","status":201,"contains":"RuntimeTarget"},
+    {"workflow_id":"build-plan","url":"http://127.0.0.1:18081/plans","method":"POST","body":"{\"target_id\":\"andromeda\",\"profile_id\":\"wide-field\",\"start\":\"2031-01-02T03:04:05Z\",\"minutes\":18}","status":201,"contains":"draft"},
+    {"workflow_id":"complete-observation","url":"http://127.0.0.1:18081/demo/complete","method":"POST","body":"{}","status":200,"contains":"completed"}
+  ]
+}
