@@ -1,0 +1,6 @@
+package api
+import("bytes";"net/http";"net/http/httptest";"testing";"time";"example.com/skytrace-observatory/internal/catalog";"example.com/skytrace-observatory/internal/domain";"example.com/skytrace-observatory/internal/execution";"example.com/skytrace-observatory/internal/planning")
+func TestCompletedPlanRejectsFurtherSamples(t *testing.T){
+ targets:=catalog.NewTargetStore([]domain.Target{domain.NewSeedTarget("m31","Andromeda",10,41,5)}); profiles:=catalog.NewProfileStore([]domain.InstrumentProfile{domain.NewWideFieldProfile()}); plans:=planning.NewPlanService(targets,profiles,planning.NewWindowAdvisor()); runs:=execution.NewService(plans); h:=NewServer(targets,profiles,plans,runs).Routes(); plan,err:=plans.Create(planning.CreatePlanInput{TargetID:"m31",ProfileID:"wide-field",Start:time.Now().UTC().Add(2*time.Minute),Minutes:24}); if err!=nil{t.Fatal(err)}; if _,err=runs.Start(plan.ID);err!=nil{t.Fatal(err)}; if _,err=runs.Sample(plan.ID,60,1.2,"clear");err!=nil{t.Fatal(err)}; if _,err=runs.Complete(plan.ID);err!=nil{t.Fatal(err)}
+ r:=httptest.NewRecorder(); q:=httptest.NewRequest(http.MethodPost,"/plans/"+plan.ID+"/samples",bytes.NewBufferString(`{"seconds":30,"sky_quality":1.3,"note":"late"}`)); h.ServeHTTP(r,q); if r.Code!=http.StatusBadRequest{t.Fatalf("late sample status=%d body=%s",r.Code,r.Body.String())}
+}
