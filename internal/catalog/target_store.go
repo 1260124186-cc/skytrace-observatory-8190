@@ -41,7 +41,8 @@ func (s *TargetStore) Insert(target domain.Target) error {
 	return nil
 }
 func (s *TargetStore) Get(id string) (domain.Target, bool) {
-	// BUG: catalog reads no longer use the same synchronization discipline.
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	value, ok := s.byID[id]
 	return value.Clone(), ok
 }

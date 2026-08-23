@@ -25,7 +25,8 @@ func (s *PlanStore) Insert(plan domain.ObservationPlan) error {
 	return nil
 }
 func (s *PlanStore) Get(id string) (domain.ObservationPlan, bool) {
-	// BUG: reads race with state transitions when completion requests overlap.
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	plan, ok := s.items[id]
 	return plan.Clone(), ok
 }
@@ -33,12 +34,30 @@ func (s *PlanStore) Update(plan domain.ObservationPlan) error {
 	if err := plan.Validate(); err != nil {
 		return err
 	}
-	// BUG: updates no longer serialize concurrent plan transitions.
-	if _, ok := s.items[plan.ID]; !ok {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, ok := s.items[plan.ID]
+	if !ok {
 		return domain.Invalid("plan", "does not exist")
+	}
+	if plan.Revision <= current.Revision {
+		return domain.Invalid("plan", "was modified concurrently")
 	}
 	s.items[plan.ID] = plan.Clone()
 	return nil
+}
+func (s *PlanStore) Transition(id string, next domain.PlanState) (domain.ObservationPlan, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	plan, ok := s.items[id]
+	if !ok {
+		return domain.ObservationPlan{}, domain.Invalid("plan", "does not exist")
+	}
+	if err := plan.Transition(next); err != nil {
+		return domain.ObservationPlan{}, err
+	}
+	s.items[id] = plan.Clone()
+	return plan.Clone(), nil
 }
 func (s *PlanStore) List() []domain.ObservationPlan {
 	s.mu.RLock()

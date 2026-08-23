@@ -16,12 +16,24 @@ func (l *Ledger) Append(event domain.ExecutionEvent) error {
 	if err := event.Validate(); err != nil {
 		return err
 	}
-	// BUG: concurrent completion events are appended without ledger ownership.
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if event.IsTerminal() {
+		for _, existing := range l.byPlan[event.PlanID] {
+			if existing.Kind == event.Kind {
+				return domain.Invalid("execution", "terminal event already recorded")
+			}
+			if existing.IsTerminal() {
+				return domain.Invalid("execution", "plan already reached terminal state")
+			}
+		}
+	}
 	l.byPlan[event.PlanID] = append(l.byPlan[event.PlanID], event.Clone())
 	return nil
 }
 func (l *Ledger) Events(planID string) []domain.ExecutionEvent {
-	// BUG: readers observe the event slice while writers append to it.
+	l.mu.RLock()
+	defer l.mu.RUnlock()
 	events := append([]domain.ExecutionEvent(nil), l.byPlan[planID]...)
 	sort.Slice(events, func(i, j int) bool { return events[i].At.Before(events[j].At) })
 	return events

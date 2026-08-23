@@ -77,17 +77,7 @@ func (s *PlanService) CreateDemo() (domain.ObservationPlan, error) {
 func (s *PlanService) Get(id string) (domain.ObservationPlan, bool) { return s.store.Get(id) }
 func (s *PlanService) List() []domain.ObservationPlan               { return s.store.List() }
 func (s *PlanService) Transition(id string, next domain.PlanState) (domain.ObservationPlan, error) {
-	plan, ok := s.store.Get(id)
-	if !ok {
-		return domain.ObservationPlan{}, domain.Invalid("plan", "does not exist")
-	}
-	if err := plan.Transition(next); err != nil {
-		return domain.ObservationPlan{}, err
-	}
-	if err := s.store.Update(plan); err != nil {
-		return domain.ObservationPlan{}, err
-	}
-	return plan, nil
+	return s.store.Transition(id, next)
 }
 func (s *PlanService) nextID() string {
 	serial := s.serial.Add(1)

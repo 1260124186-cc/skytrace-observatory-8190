@@ -28,7 +28,8 @@ func (s *ProfileStore) Upsert(profile domain.InstrumentProfile) error {
 	return nil
 }
 func (s *ProfileStore) Get(id string) (domain.InstrumentProfile, bool) {
-	// BUG: profile snapshots may race with planning reads.
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	profile, ok := s.items[id]
 	return profile.Clone(), ok
 }
