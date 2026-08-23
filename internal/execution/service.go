@@ -4,6 +4,7 @@ import (
 	"example.com/skytrace-observatory/internal/domain"
 	"example.com/skytrace-observatory/internal/planning"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -12,12 +13,21 @@ type Service struct {
 	plans  *planning.PlanService
 	ledger *Ledger
 	serial atomic.Uint64
+	locks  sync.Map // map[string]*sync.Mutex
 }
 
 func NewService(plans *planning.PlanService) *Service {
 	return &Service{plans: plans, ledger: NewLedger()}
 }
+func (s *Service) lockFor(planID string) *sync.Mutex {
+	v, _ := s.locks.LoadOrStore(planID, &sync.Mutex{})
+	return v.(*sync.Mutex)
+}
 func (s *Service) Start(planID string) (domain.ObservationPlan, error) {
+	mu := s.lockFor(planID)
+	mu.Lock()
+	defer mu.Unlock()
+
 	plan, ok := s.plans.Get(planID)
 	if !ok {
 		return domain.ObservationPlan{}, domain.Invalid("plan", "does not exist")
@@ -35,6 +45,10 @@ func (s *Service) Start(planID string) (domain.ObservationPlan, error) {
 	return updated, nil
 }
 func (s *Service) Sample(planID string, seconds int, quality float64, note string) (domain.ExecutionEvent, error) {
+	mu := s.lockFor(planID)
+	mu.Lock()
+	defer mu.Unlock()
+
 	plan, ok := s.plans.Get(planID)
 	if !ok {
 		return domain.ExecutionEvent{}, domain.Invalid("plan", "does not exist")
@@ -52,6 +66,10 @@ func (s *Service) Sample(planID string, seconds int, quality float64, note strin
 	return event, nil
 }
 func (s *Service) Complete(planID string) (domain.ObservationPlan, error) {
+	mu := s.lockFor(planID)
+	mu.Lock()
+	defer mu.Unlock()
+
 	plan, ok := s.plans.Get(planID)
 	if !ok {
 		return domain.ObservationPlan{}, domain.Invalid("plan", "does not exist")

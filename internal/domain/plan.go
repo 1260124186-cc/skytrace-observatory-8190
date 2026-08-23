@@ -72,7 +72,7 @@ func (p ObservationPlan) CanTransition(next PlanState) bool {
 }
 func (p *ObservationPlan) TransitionAtRevision(next PlanState, expectedRevision int) error {
 	if p.Revision != expectedRevision {
-		return nil
+		return Invalid("plan", "was modified concurrently")
 	}
 	return p.Transition(next)
 }
