@@ -41,10 +41,24 @@ func (s *PlanStore) UpdateAtRevision(plan domain.ObservationPlan, expectedRevisi
 		return domain.Invalid("plan", "does not exist")
 	}
 	if current.Revision != expectedRevision {
-		return nil
+		return domain.Conflict("plan revision", plan.ID)
 	}
 	s.items[plan.ID] = plan.Clone()
 	return nil
+}
+func (s *PlanStore) Transition(id string, next domain.PlanState) (domain.ObservationPlan, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	plan, ok := s.items[id]
+	if !ok {
+		return domain.ObservationPlan{}, domain.Invalid("plan", "does not exist")
+	}
+	expectedRevision := plan.Revision
+	if err := plan.TransitionAtRevision(next, expectedRevision); err != nil {
+		return domain.ObservationPlan{}, err
+	}
+	s.items[id] = plan.Clone()
+	return plan, nil
 }
 func (s *PlanStore) Update(plan domain.ObservationPlan) error {
 	if err := plan.Validate(); err != nil {
